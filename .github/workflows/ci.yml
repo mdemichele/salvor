@@ -1,0 +1,30 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salvor-${{ matrix.os }}
+          path: |
+            target/release/salvor
+            target/release/salvor.exe
+  real-photorec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y testdisk mtools dosfstools ffmpeg libimage-exiftool-perl
+      - run: pip install pillow numpy
+      - run: cargo build --release --locked
+      - run: python3 tests/make_disk.py /tmp/disk
+      - run: python3 tests/check_disk.py target/release/salvor /tmp/disk
